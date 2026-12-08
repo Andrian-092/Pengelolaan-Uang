@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Personal Finance Tracker</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<style>
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{background:#f6f2ea;color:#1e2a44;font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
+.fade{animation:f .3s ease}@keyframes f{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.bar{transition:width .5s ease}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const {useState,useEffect,useMemo}=React;const html=htm.bind(React.createElement);
+const IN=['Uang bulanan','Uang mingguan','Hasil kerja','Bisnis atau usaha','Hadiah','Pemasukan lainnya'];
+const EX=['Makanan dan minuman','Transportasi','Belanja','Skincare dan kebutuhan pribadi','Nongkrong dan hiburan','Pendidikan','Kebutuhan sehari-hari','Tagihan','Lainnya'];
+const fmt=n=>(n<0?'-':'')+'Rp'+Math.abs(Math.round(n||0)).toLocaleString('id-ID');
+const pad=n=>String(n).padStart(2,'0');
+const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const NOW=new Date(),TODAY=dstr(NOW),CM=TODAY.slice(0,7);
+const mAdd=(k,n)=>{const [y,m]=k.split('-').map(Number);const d=new Date(y,m-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+const MN=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const mLab=k=>MN[+k.slice(5)-1];
+const uid=()=>Math.random().toString(36).slice(2,9);
+const K='pft-v1';
+const P={Dashboard:'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',Income:'M12 19V5M5 12l7-7 7 7',Expenses:'M12 5v14M19 12l-7 7-7-7',Budget:'M21 12a9 9 0 11-9-9v9z','Savings Goals':'M12 2a10 10 0 100 20 10 10 0 000-20zM12 7a5 5 0 100 10 5 5 0 000-10zM12 11a1 1 0 100 2 1 1 0 000-2z','Daily Spending':'M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M12 8a4 4 0 100 8 4 4 0 000-8z',Analytics:'M3 3v18h18M7 15l4-4 3 3 5-6','Financial Tips':'M9 18h6M10 22h4M12 2a7 7 0 00-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0012 2z',Settings:'M12 9a3 3 0 100 6 3 3 0 000-6zM19 12h3M2 12h3M12 2v3M12 19v3',plus:'M12 5v14M5 12h14',edit:'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z',trash:'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',x:'M18 6L6 18M6 6l12 12',menu:'M3 6h18M3 12h18M3 18h18',bell:'M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4',search:'M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-5-5',wallet:'M3 7h18v12H3zM3 7l3-3h12v3M16 13h2'};
+const Ic=({n,s=18})=>html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d=${P[n]}/></svg>`;
+const C='bg-white rounded-2xl shadow-[0_2px_14px_rgba(30,42,68,.06)] p-5';
+const I='w-full rounded-xl border border-[#e4ded3] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8aa58a]';
+const B='rounded-xl bg-[#1e2a44] text-white px-4 py-2 text-sm font-medium hover:opacity-90 active:scale-95 transition inline-flex items-center gap-1.5';
+const B2='rounded-xl bg-[#e6eee4] text-[#3f5f43] px-3 py-2 text-sm font-medium hover:bg-[#d8e5d6] active:scale-95 transition inline-flex items-center gap-1.5';
+const PAL=['#1e2a44','#5f7f62','#8aa58a','#c9b99a','#3d4f78','#a9c1a9','#e0b04a','#7d8aa6','#d9d0bf'];
+const stat=p=>p<80?'#6f9a74':p<100?'#e0b04a':'#d46a5e';
+const sum=(tx,t,m,c)=>tx.filter(x=>x.type===t&&(!m||x.date.slice(0,7)===m)&&(!c||x.cat===c)).reduce((a,x)=>a+x.amount,0);
+const BUD0={'Makanan dan minuman':900000,'Transportasi':300000,'Belanja':300000,'Skincare dan kebutuhan pribadi':250000,'Nongkrong dan hiburan':300000,'Pendidikan':250000,'Kebutuhan sehari-hari':500000,'Tagihan':300000,'Lainnya':150000};
+const CH0={nospend:{n:0,last:''},w7:{n:0,last:''},d30:{n:0,last:''}};
+function demo(){
+ const tx=[];const E=[['Makan siang','Makanan dan minuman',35000,3],['Ojek online','Transportasi',22000,4],['Kopi bareng teman','Nongkrong dan hiburan',28000,6],['Skincare','Skincare dan kebutuhan pribadi',150000,8],['Buku kuliah','Pendidikan',120000,9],['Belanja bulanan','Kebutuhan sehari-hari',300000,12],['Internet & listrik','Tagihan',250000,15],['Baju','Belanja',180000,18],['Nonton bioskop','Nongkrong dan hiburan',60000,20],['Makan malam','Makanan dan minuman',55000,22]];
+ [-2,-1,0].forEach((o,i)=>{const k=mAdd(CM,o);const mx=o===0?NOW.getDate():31;
+  tx.push({id:uid(),type:'in',name:'Uang bulanan',amount:3000000,date:k+'-01',cat:'Uang bulanan',note:''});
+  if(mx>=10)tx.push({id:uid(),type:'in',name:'Freelance desain',amount:500000+i*150000,date:k+'-10',cat:'Hasil kerja',note:''});
+  E.forEach(e=>{if(e[3]<=mx)tx.push({id:uid(),type:'out',name:e[0],amount:Math.round(e[2]*(0.9+i*0.12)/1000)*1000,date:k+'-'+pad(e[3]),cat:e[1],note:''})});
+  tx.push({id:uid(),type:'out',name:'Jajan hari ini',amount:25000,date:TODAY,cat:'Nongkrong dan hiburan',note:''});
+ });
+ return {name:'Daisy',tx,budgets:{...BUD0},goals:[{id:uid(),name:'Dana darurat',target:5000000,saved:1200000,deadline:mAdd(CM,6)+'-28'},{id:uid(),name:'Membeli laptop',target:8000000,saved:2500000,deadline:mAdd(CM,10)+'-15'}],ch:JSON.parse(JSON.stringify(CH0)),isDemo:true};
+}
+const blank=n=>({name:n||'',tx:[],budgets:{...BUD0},goals:[],ch:JSON.parse(JSON.stringify(CH0)),isDemo:false});
+function load(){try{const s=localStorage.getItem(K);if(s){const o=JSON.parse(s);if(o&&o.tx)return o}}catch(e){}return demo()}
+
+const Prog=({p,c})=>html`<div className="h-2.5 w-full rounded-full bg-[#efeadf] overflow-hidden"><div className="bar h-full rounded-full" style=${{width:Math.min(100,p)+'%',background:c||stat(p)}}/></div>`;
+const Head=({t,sub,children})=>html`<div className="flex flex-wrap items-center justify-between gap-3 mb-5"><div><h1 className="text-2xl font-semibold">${t}</h1>${sub&&html`<p className="text-sm text-[#6b7590]">${sub}</p>`}</div><div className="flex gap-2">${children}</div></div>`;
+
+function Bars({tx,n=6}){
+ const ms=Array.from({length:n},(_,i)=>mAdd(CM,i-n+1));
+ const data=ms.map(m=>({m,i:sum(tx,'in',m),o:sum(tx,'out',m)}));
+ const mx=Math.max(1,...data.flatMap(x=>[x.i,x.o]));
+ return html`<svg viewBox="0 0 360 170" className="w-full"><g>${data.map((x,k)=>{const w=360/n,h1=x.i/mx*120,h2=x.o/mx*120,bx=k*w+w/2;return html`<g key=${x.m}><rect x=${bx-15} y=${135-h1} width="13" height=${h1} rx="3" fill="#8aa58a"><title>${'Pemasukan '+fmt(x.i)}</title></rect><rect x=${bx+2} y=${135-h2} width="13" height=${h2} rx="3" fill="#1e2a44"><title>${'Pengeluaran '+fmt(x.o)}</title></rect><text x=${bx} y="153" textAnchor="middle" fontSize="11" fill="#6b7590">${mLab(x.m)}</text></g>`})}</g></svg><div className="flex gap-4 text-xs text-[#6b7590] justify-center"><span><b className="inline-block w-2.5 h-2.5 rounded-sm bg-[#8aa58a] mr-1"></b>Pemasukan</span><span><b className="inline-block w-2.5 h-2.5 rounded-sm bg-[#1e2a44] mr-1"></b>Pengeluaran</span></div>`;
+}
+function Donut({tx,m}){
+ const rows=EX.map(c=>({c,v:sum(tx,'out',m,c)})).filter(r=>r.v>0).sort((a,b)=>b.v-a.v);const tot=rows.reduce((a,r)=>a+r.v,0);
+ if(!tot)return html`<p className="text-sm text-[#6b7590] py-10 text-center">Belum ada pengeluaran bulan ini.</p>`;
+ const R=42,L=2*Math.PI*R;let off=0;
+ return html`<div className="flex flex-wrap items-center gap-4"><svg viewBox="0 0 120 120" width="140" height="140"><g transform="rotate(-90 60 60)">${rows.map((r,i)=>{const l=r.v/tot*L;const e=html`<circle key=${r.c} cx="60" cy="60" r=${R} fill="none" stroke=${PAL[i%9]} strokeWidth="16" strokeDasharray=${l+' '+(L-l)} strokeDashoffset=${-off}><title>${r.c+': '+fmt(r.v)}</title></circle>`;off+=l;return e})}</g></svg><ul className="text-xs space-y-1.5 flex-1 min-w-[150px]">${rows.slice(0,6).map((r,i)=>html`<li key=${r.c} className="flex items-center gap-2"><b className="w-2.5 h-2.5 rounded-sm shrink-0" style=${{background:PAL[i%9]}}></b><span className="flex-1 truncate">${r.c}</span><span>${Math.round(r.v/tot*100)}%</span></li>`)}</ul></div>`;
+}
+function Modal({t,onClose,children}){return html`<div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1e2a44]/40 p-4" onClick=${onClose}><div className=${C+' w-full max-w-md fade max-h-full overflow-auto'} onClick=${e=>e.stopPropagation()}><div className="flex justify-between items-center mb-4"><h2 className="font-semibold text-lg">${t}</h2><button onClick=${onClose} aria-label="Tutup"><${Ic} n="x"/></button></div>${children}</div></div>`}
+function TxModal({init,type,onSave,onClose}){
+ const cats=type==='in'?IN:EX;
+ const [f,setF]=useState(init?{...init,amount:String(init.amount)}:{name:'',amount:'',date:TODAY,cat:cats[0],note:''});
+ const u=k=>e=>setF({...f,[k]:e.target.value});
+ const ok=f.name.trim()&&+f.amount>0&&f.date;
+ const L=t=>html`<span className="text-xs text-[#6b7590]">${t}</span>`;
+ return html`<${Modal} t=${(init?'Edit ':'Tambah ')+(type==='in'?'Pemasukan':'Pengeluaran')} onClose=${onClose}><div className="space-y-3">
+ <label className="block">${L('Nama')}<input className=${I} value=${f.name} onChange=${u('name')} placeholder=${type==='in'?'cth: Uang saku':'cth: Makan siang'}/></label>
+ <label className="block">${L('Jumlah (Rp)')}<input type="number" min="0" step="1000" className=${I} value=${f.amount} onChange=${u('amount')}/></label>
+ <div className="grid grid-cols-2 gap-3"><label className="block">${L('Tanggal')}<input type="date" className=${I} value=${f.date} onChange=${u('date')}/></label>
+ <label className="block">${L('Kategori')}<select className=${I} value=${f.cat} onChange=${u('cat')}>${cats.map(c=>html`<option key=${c}>${c}</option>`)}</select></label></div>
+ <label className="block">${L('Keterangan')}<input className=${I} value=${f.note} onChange=${u('note')}/></label>
+ <button disabled=${!ok} className=${B+' w-full justify-center '+(ok?'':'opacity-40')} onClick=${()=>ok&&onSave({...f,type,name:f.name.trim(),amount:+f.amount,id:init?init.id:uid()})}>Simpan</button></div><//>`;
+}
+function TxPage({d,set,type}){
+ const [q,setQ]=useState('');const [cat,setCat]=useState('');const [from,setFrom]=useState('');const [to,setTo]=useState('');const [asc,setAsc]=useState(false);const [tp,setTp]=useState('');
+ const [m,setM]=useState(null);
+ const ty=type==='all'?tp:type;
+ const rows=d.tx.filter(x=>(!ty||x.type===ty)&&(!cat||x.cat===cat)&&(!from||x.date>=from)&&(!to||x.date<=to)&&(!q||(x.name+x.note+x.cat).toLowerCase().includes(q.toLowerCase()))).sort((a,b)=>asc?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
+ const tin=rows.filter(x=>x.type==='in').reduce((a,x)=>a+x.amount,0),tout=rows.filter(x=>x.type==='out').reduce((a,x)=>a+x.amount,0);
+ const save=t=>{set(o=>({tx:o.tx.some(x=>x.id===t.id)?o.tx.map(x=>x.id===t.id?t:x):[...o.tx,t]}));setM(null)};
+ const cats=ty==='in'?IN:ty==='out'?EX:[...IN,...EX];
+ const title={in:'Income',out:'Expenses',all:'Riwayat Transaksi'}[type];
+ return html`<div className="fade"><${Head} t=${title} sub=${type==='in'?'Catat semua pemasukanmu':type==='out'?'Catat pengeluaran secara detail':'Seluruh pemasukan dan pengeluaran'}>
+ ${type!=='out'&&html`<button className=${B} onClick=${()=>setM({type:'in'})}><${Ic} n="plus" s=${16}/>Pemasukan<//>`}${type!=='in'&&html`<button className=${B} onClick=${()=>setM({type:'out'})}><${Ic} n="plus" s=${16}/>Pengeluaran<//>`}<//>
+ <div className=${C+' mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5'}>
+ <div className="relative lg:col-span-2"><span className="absolute left-3 top-2.5 text-[#6b7590]"><${Ic} n="search" s=${16}/></span><input className=${I+' pl-9'} placeholder="Cari transaksi..." value=${q} onChange=${e=>setQ(e.target.value)}/></div>
+ ${type==='all'&&html`<select className=${I} value=${tp} onChange=${e=>{setTp(e.target.value);setCat('')}}><option value="">Semua jenis</option><option value="in">Pemasukan</option><option value="out">Pengeluaran</option></select>`}
+ <select className=${I} value=${cat} onChange=${e=>setCat(e.target.value)}><option value="">Semua kategori</option>${cats.map(c=>html`<option key=${c}>${c}</option>`)}</select>
+ <input type="date" className=${I} value=${from} onChange=${e=>setFrom(e.target.value)} aria-label="Dari tanggal"/><input type="date" className=${I} value=${to} onChange=${e=>setTo(e.target.value)} aria-label="Sampai tanggal"/>
+ </div>
+ <div className="grid grid-cols-3 gap-3 mb-4 text-sm"><div className=${C+' !p-3'}><div className="text-xs text-[#6b7590]">Transaksi</div><b>${rows.length}</b></div>${type!=='out'&&html`<div className=${C+' !p-3'}><div className="text-xs text-[#6b7590]">Total pemasukan</div><b className="text-[#5f7f62]">${fmt(tin)}</b></div>`}${type!=='in'&&html`<div className=${C+' !p-3'}><div className="text-xs text-[#6b7590]">Total pengeluaran</div><b>${fmt(tout)}</b></div>`}</div>
+ <div className=${C+' !p-0 overflow-x-auto'}><table className="w-full text-sm min-w-[560px]"><thead><tr className="text-left text-xs text-[#6b7590] border-b border-[#efeadf]"><th className="p-3 cursor-pointer" onClick=${()=>setAsc(!asc)}>Tanggal ${asc?'↑':'↓'}</th><th className="p-3">Nama</th><th className="p-3">Kategori</th><th className="p-3 text-right">Jumlah</th><th className="p-3 w-24"></th></tr></thead><tbody>
+ ${rows.length===0&&html`<tr><td colSpan="5" className="p-8 text-center text-[#6b7590]">Belum ada transaksi yang cocok.</td></tr>`}
+ ${rows.map(x=>html`<tr key=${x.id} className="border-b border-[#f5f1e8] hover:bg-[#faf8f3]"><td className="p-3 whitespace-nowrap">${x.date.split('-').reverse().join('/')}</td><td className="p-3">${x.name}${x.note&&html`<div className="text-xs text-[#6b7590]">${x.note}</div>`}</td><td className="p-3 text-xs">${x.cat}</td><td className=${'p-3 text-right font-medium whitespace-nowrap '+(x.type==='in'?'text-[#5f7f62]':'')}>${(x.type==='in'?'+':'-')+fmt(x.amount)}</td><td className="p-3"><div className="flex gap-2 justify-end"><button aria-label="Edit" className="text-[#6b7590] hover:text-[#1e2a44]" onClick=${()=>setM(x)}><${Ic} n="edit" s=${16}/></button><button aria-label="Hapus" className="text-[#6b7590] hover:text-[#d46a5e]" onClick=${()=>set(o=>({tx:o.tx.filter(y=>y.id!==x.id)}))}><${Ic} n="trash" s=${16}/></button></div></td></tr>`)}
+ </tbody></table></div>
+ ${m&&html`<${TxModal} init=${m.id?m:null} type=${m.type} onSave=${save} onClose=${()=>setM(null)}/>`}</div>`;
+}
+function useBud(d){
+ return useMemo(()=>EX.map(c=>{const l=d.budgets[c]||0,s=sum(d.tx,'out',CM,c);return{c,l,s,p:l?s/l*100:(s?100:0)}}),[d]);
+}
+function Dashboard({d,go}){
+ const h=NOW.getHours();const g=h<11?'Good Morning!':h<15?'Good Afternoon!':h<19?'Good Evening!':'Good Night!';
+ const inn=sum(d.tx,'in',CM),out=sum(d.tx,'out',CM),sv=d.goals.reduce((a,x)=>a+x.saved,0);
+ const bal=sum(d.tx,'in')-sum(d.tx,'out')-sv;const bu=useBud(d);const tl=bu.reduce((a,b)=>a+b.l,0),ts=bu.reduce((a,b)=>a+b.s,0);const bp=tl?ts/tl*100:0;
+ const alerts=bu.filter(b=>b.l&&b.p>=80).sort((a,b)=>b.p-a.p);
+ const recent=[...d.tx].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6);
+ const rate=inn?Math.round((inn-out)/inn*100):0;
+ const Card=({l,v,c,s})=>html`<div className=${C+' !p-4'}><div className="text-xs text-[#6b7590]">${l}</div><div className=${'text-lg font-semibold mt-1 '+(c||'')}>${v}</div>${s&&html`<div className="text-xs text-[#6b7590] mt-1">${s}</div>`}</div>`;
+ return html`<div className="fade space-y-5"><div><h1 className="text-2xl font-semibold">${g}${d.name?' '+d.name:''}</h1><p className="text-[#6b7590]">Let's manage your money wisely.</p></div>
+ <div className="grid grid-cols-2 lg:grid-cols-4 gap-3"><${Card} l="Total saldo" v=${fmt(bal)}/><${Card} l="Pemasukan bulan ini" v=${fmt(inn)} c="text-[#5f7f62]"/><${Card} l="Pengeluaran bulan ini" v=${fmt(out)}/><${Card} l="Total tabungan" v=${fmt(sv)}/></div>
+ ${false&&html`<div className=${C+' border-l-4'} style=${{borderColor:stat(alerts[0].p)}}><div className="flex items-center gap-2 font-medium mb-2"><${Ic} n="bell" s=${16}/>Notifikasi anggaran</div><ul className="text-sm space-y-1">${alerts.map(a=>html`<li key=${a.c}>${a.p>=100?'⚠️ Melewati anggaran: ':'🔔 Hampir habis: '}<b>${a.c}</b> (${Math.round(a.p)}% dari ${fmt(a.l)})</li>`)}</ul></div>`}
+ <div className="grid lg:grid-cols-5 gap-5"><div className=${C+' lg:col-span-3'}><h2 className="font-semibold mb-2">Pemasukan vs Pengeluaran</h2><${Bars} tx=${d.tx}/></div><div className=${C+' lg:col-span-2'}><h2 className="font-semibold mb-3">Kategori pengeluaran</h2><${Donut} tx=${d.tx} m=${CM}/></div></div>
+ <div className="grid lg:grid-cols-5 gap-5"><div className=${C+' lg:col-span-3'}><div className="flex justify-between mb-3"><h2 className="font-semibold">Transaksi terbaru</h2><button className="text-sm text-[#5f7f62]" onClick=${()=>go('History')}>Lihat semua</button></div>${recent.length===0?html`<p className="text-sm text-[#6b7590]">Belum ada transaksi.</p>`:html`<ul className="divide-y divide-[#f1ece0]">${recent.map(x=>html`<li key=${x.id} className="py-2 flex justify-between text-sm gap-3"><span className="min-w-0"><b className="font-medium">${x.name}</b><span className="block text-xs text-[#6b7590] truncate">${x.cat+' · '+x.date}</span></span><b className=${x.type==='in'?'text-[#5f7f62]':''}>${(x.type==='in'?'+':'-')+fmt(x.amount)}</b></li>`)}</ul>`}</div>
+ <div className=${C+' lg:col-span-2 bg-[#1e2a44] !text-white'} style=${{background:'#1e2a44',color:'#fff'}}><h2 className="font-semibold mb-2">Ringkasan kondisi</h2><p className="text-sm leading-relaxed opacity-90">${inn===0?'Belum ada pemasukan bulan ini. Catat pemasukanmu untuk melihat ringkasan.':rate>=15?`Kondisi sehat! Kamu menyisihkan ${rate}% dari pemasukan bulan ini.`:rate>=0?`Kamu menyisihkan ${rate}% dari pemasukan. Targetkan minimal 15% agar tabungan terus tumbuh.`:'Pengeluaran melebihi pemasukan bulan ini. Tinjau kategori terbesar dan kurangi keinginan yang tidak mendesak.'}</p></div></div></div>`;
+}
+function Budget({d,set}){
+ const bu=useBud(d);const inc=sum(d.tx,'in',CM);const tl=bu.reduce((a,b)=>a+b.l,0);
+ const setL=(c,v)=>set(o=>({budgets:{...o.budgets,[c]:Math.max(0,+v||0)}}));
+ return html`<div className="fade"><${Head} t="Budget" sub=${'Batas pengeluaran bulanan per kategori · pemasukan bulan ini '+fmt(inc)}><button className=${B2} onClick=${()=>inc&&set(()=>({budgets:{'Kebutuhan sehari-hari':inc*.4,'Makanan dan minuman':inc*.15,'Nongkrong dan hiburan':inc*.1,'Transportasi':inc*.1,'Belanja':inc*.05,'Skincare dan kebutuhan pribadi':inc*.05,'Pendidikan':inc*.05,'Tagihan':inc*.05,'Lainnya':inc*.05}}))}>Terapkan pola 40/15/10/…</button><//>
+ <div className=${C+' mb-4 text-sm'}>Total anggaran <b>${fmt(tl)}</b>${inc>0&&html` = ${Math.round(tl/inc*100)}% dari pemasukan. `}<span className="text-[#6b7590]">Sisanya bisa dialokasikan ke tabungan dan dana darurat (Savings Goals).</span></div>
+ <div className="grid md:grid-cols-2 gap-4">${bu.map(b=>html`<div key=${b.c} className=${C}><div className="flex justify-between mb-2 text-sm"><b>${b.c}</b><span style=${{color:stat(b.p)}} className="font-medium">${b.p>=100?'Melewati batas':b.p>=80?'Hampir habis':'Aman'}</span></div><${Prog} p=${b.p}/><div className="text-xs text-[#6b7590] mt-1.5 mb-3">${fmt(b.s)+' dari '+fmt(b.l)+' ('+Math.round(b.p)+'%)'}</div><div className="grid grid-cols-3 gap-2"><label className="col-span-2 text-xs text-[#6b7590]">Batas (Rp)<input type="number" min="0" step="10000" className=${I} value=${b.l} onChange=${e=>setL(b.c,e.target.value)}/></label><label className="text-xs text-[#6b7590]">% pemasukan<input type="number" min="0" className=${I} value=${inc?Math.round(b.l/inc*100):0} onChange=${e=>inc&&setL(b.c,Math.round(+e.target.value/100*inc))}/></label></div></div>`)}</div></div>`;
+}
+function Goals({d,set}){
+ const [f,setF]=useState({name:'',target:'',deadline:''});const [add,setAdd]=useState({});
+ const ok=f.name.trim()&&+f.target>0&&(!f.deadline||f.deadline>=TODAY);
+ const saved=d.goals.reduce((a,x)=>a+x.saved,0);const avail=sum(d.tx,'in')-sum(d.tx,'out')-saved;
+ return html`<div className="fade"><${Head} t="Savings Goals" sub="Wujudkan targetmu selangkah demi selangkah"/>
+ <div className=${C+' mb-5 grid gap-3 sm:grid-cols-4 items-end'}><label className="text-xs text-[#6b7590] sm:col-span-1">Nama target<input className=${I} placeholder="cth: Liburan" value=${f.name} onChange=${e=>setF({...f,name:e.target.value})}/></label><label className="text-xs text-[#6b7590]">Target (Rp)<input type="number" min="0" step="100000" className=${I} value=${f.target} onChange=${e=>setF({...f,target:e.target.value})}/></label><label className="text-xs text-[#6b7590]">Deadline<input type="date" min=${TODAY} className=${I+' min-w-0'} value=${f.deadline} onChange=${e=>setF({...f,deadline:e.target.value})}/></label><button className=${B+' justify-center '+(ok?'':'opacity-40')} disabled=${!ok} onClick=${()=>{set(o=>({goals:[...o.goals,{id:uid(),name:f.name.trim(),target:+f.target,saved:0,deadline:f.deadline}]}));setF({name:'',target:'',deadline:''})}}><${Ic} n="plus" s=${16}/>Buat target</button></div>
+ <p className="text-sm text-[#6b7590] mb-3">Saldo tersedia untuk ditabung: <b className="text-[#1e2a44]">${fmt(avail)}</b></p>
+ ${d.goals.length===0&&html`<div className=${C+' text-center text-[#6b7590]'}>Belum ada target tabungan. Buat yang pertama di atas.</div>`}
+ <div className="grid md:grid-cols-2 gap-4">${d.goals.map(g=>{const p=g.target?g.saved/g.target*100:0;const rem=Math.max(0,g.target-g.saved);const v=+add[g.id]||0;const bad=v>Math.max(0,avail)||v>rem;const dl=g.deadline?Math.ceil((new Date(g.deadline+'T00:00:00')-new Date(TODAY+'T00:00:00'))/864e5):null;return html`<div key=${g.id} className=${C}><div className="flex justify-between"><b>${g.name}</b><button aria-label="Hapus target" className="text-[#6b7590] hover:text-[#d46a5e]" onClick=${()=>set(o=>({goals:o.goals.filter(x=>x.id!==g.id)}))}><${Ic} n="trash" s=${16}/></button></div><div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-[#6b7590]"><input type="date" aria-label="Deadline" className="rounded-lg border border-[#e4ded3] px-2 py-1 min-w-0" value=${g.deadline||''} onChange=${e=>set(o=>({goals:o.goals.map(x=>x.id===g.id?{...x,deadline:e.target.value}:x)}))}/><span style=${{color:dl!==null&&dl<0&&p<100?'#d46a5e':'#6b7590'}}>${dl===null?'Tanpa deadline':p>=100?'Target tercapai':dl<0?'Lewat '+(-dl)+' hari':dl===0?'Hari ini':dl+' hari lagi'}</span></div><${Prog} p=${p} c="#5f7f62"/><div className="flex justify-between text-sm mt-2 mb-3"><span>${fmt(g.saved)} / ${fmt(g.target)}</span><b>${Math.round(p)}%${p>=100?' 🎉':''}</b></div><div className="flex gap-2"><input type="number" min="0" step="10000" className=${I} placeholder="Tambah uang (Rp)" value=${add[g.id]||''} onChange=${e=>setAdd({...add,[g.id]:e.target.value})}/><button className=${B2} disabled=${!(v>0&&!bad)} onClick=${()=>{set(o=>({goals:o.goals.map(x=>x.id===g.id?{...x,saved:x.saved+v}:x)}));setAdd({...add,[g.id]:''})}}>Tabung</button></div>${bad&&html`<p className="text-xs text-[#d46a5e] mt-1">${v>Math.max(0,avail)?'Melebihi saldo tersedia ('+fmt(Math.max(0,avail))+').':'Melebihi sisa target ('+fmt(rem)+').'}</p>`}</div>`})}</div></div>`;
+}
+function Daily({d}){
+ const [c,setC]=useState('Nongkrong dan hiburan');
+ const dim=new Date(NOW.getFullYear(),NOW.getMonth()+1,0).getDate(),day=NOW.getDate();
+ const bud=d.budgets[c]||0;const today=d.tx.filter(x=>x.type==='out'&&x.date===TODAY&&x.cat===c).reduce((a,x)=>a+x.amount,0);
+ const before=sum(d.tx,'out',CM,c)-today;const lim=Math.max(0,bud-before)/(dim-day+1);const left=lim-today;const p=lim?today/lim*100:(today?100:0);
+ return html`<div className="fade"><${Head} t="Daily Spending" sub="Batas harian dihitung dari sisa anggaran bulanan"/>
+ <div className=${C+' mb-4 max-w-md'}><label className="text-xs text-[#6b7590]">Kategori anggaran<select className=${I} value=${c} onChange=${e=>setC(e.target.value)}>${EX.map(x=>html`<option key=${x}>${x}</option>`)}</select></label><p className="text-xs text-[#6b7590] mt-2">Anggaran bulanan: ${fmt(bud)} · Sisa hari: ${dim-day+1}</p></div>
+ <div className="grid sm:grid-cols-3 gap-3 mb-4"><div className=${C}><div className="text-xs text-[#6b7590]">Batas hari ini</div><div className="text-xl font-semibold">${fmt(lim)}</div></div><div className=${C}><div className="text-xs text-[#6b7590]">Pengeluaran hari ini</div><div className="text-xl font-semibold">${fmt(today)}</div></div><div className=${C}><div className="text-xs text-[#6b7590]">Sisa yang boleh dipakai</div><div className="text-xl font-semibold" style=${{color:left<0?'#d46a5e':'#5f7f62'}}>${fmt(Math.max(0,left))}</div></div></div>
+ <div className=${C+' max-w-2xl'}><div className="flex justify-between text-sm mb-2"><b>Status</b><b style=${{color:stat(p)}}>${p>=100?'Melewati batas harian':p>=80?'Hampir mencapai batas':'Aman'}</b></div><${Prog} p=${p}/>${left<0&&html`<p className="text-sm mt-3 text-[#d46a5e]">Kamu melebihi batas harian sebesar ${fmt(-left)}. Coba kurangi di hari berikutnya.</p>`}</div></div>`;
+}
+function Analytics({d}){
+ const tx=d.tx;const inn=sum(tx,'in',CM),out=sum(tx,'out',CM),po=sum(tx,'out',mAdd(CM,-1));
+ const cats=EX.map(c=>({c,v:sum(tx,'out',CM,c)})).sort((a,b)=>b.v-a.v);const rate=inn?Math.round((inn-out)/inn*100):0;
+ const ins=[];
+ if(cats[0].v>0)ins.push(`Pengeluaran ${cats[0].c.toLowerCase()} menjadi kategori terbesar bulan ini (${fmt(cats[0].v)}).`);
+ if(po>0)ins.push(out>po?`Pengeluaran bulan ini meningkat ${Math.round((out-po)/po*100)}% dibandingkan bulan sebelumnya.`:`Pengeluaran bulan ini turun ${Math.round((po-out)/po*100)}% dibandingkan bulan sebelumnya. Bagus!`);
+ if(inn>0)ins.push(rate>=15?`Selamat! Kamu berhasil menyisihkan ${rate}% dari pemasukan.`:rate>=0?`Kamu baru menyisihkan ${rate}% dari pemasukan. Coba naikkan hingga 15%.`:'Pengeluaran melebihi pemasukan bulan ini. Waspadai pengeluaran non-kebutuhan.');
+ if(!ins.length)ins.push('Tambahkan transaksi untuk mendapatkan insight otomatis.');
+ const ms=Array.from({length:6},(_,i)=>mAdd(CM,i-5));
+ return html`<div className="fade space-y-5"><${Head} t="Analytics" sub="Pahami pola keuanganmu"/>
+ <div className=${C}><h2 className="font-semibold mb-3">Insight otomatis</h2><ul className="space-y-2 text-sm">${ins.map((t,i)=>html`<li key=${i} className="bg-[#eef3ec] rounded-xl p-3">${t}</li>`)}</ul></div>
+ <div className="grid lg:grid-cols-2 gap-5"><div className=${C}><h2 className="font-semibold mb-2">Pemasukan & pengeluaran bulanan</h2><${Bars} tx=${tx}/></div><div className=${C}><h2 className="font-semibold mb-3">Kategori terbesar bulan ini</h2><${Donut} tx=${tx} m=${CM}/></div></div>
+ <div className=${C+' !p-0 overflow-x-auto'}><table className="w-full text-sm min-w-[480px]"><thead><tr className="text-left text-xs text-[#6b7590] border-b border-[#efeadf]"><th className="p-3">Bulan</th><th className="p-3 text-right">Pemasukan</th><th className="p-3 text-right">Pengeluaran</th><th className="p-3 text-right">Ditabung</th><th className="p-3 text-right">Tren</th></tr></thead><tbody>${ms.map((m,i)=>{const a=sum(tx,'in',m),b=sum(tx,'out',m),pv=i?sum(tx,'out',ms[i-1]):0;return html`<tr key=${m} className="border-b border-[#f5f1e8]"><td className="p-3">${mLab(m)} ${m.slice(0,4)}</td><td className="p-3 text-right">${fmt(a)}</td><td className="p-3 text-right">${fmt(b)}</td><td className="p-3 text-right">${a?Math.round((a-b)/a*100)+'%':'–'}</td><td className="p-3 text-right">${i&&pv?(b>pv?'▲ naik':'▼ turun'):'–'}</td></tr>`})}</tbody></table></div></div>`;
+}
+const TIPS=[['Cara menghemat uang','Catat setiap pengeluaran, bawa bekal, manfaatkan promo hanya untuk barang yang memang direncanakan, dan cek langganan yang jarang dipakai.'],['Hindari impulsive buying','Terapkan aturan tunggu 24 jam sebelum membeli barang non-kebutuhan, hapus aplikasi belanja dari layar utama, dan bawa daftar belanja.'],['Mengatur uang bulanan','Bagi uang di awal bulan: kebutuhan 40%, jajan dan hiburan 20%, transportasi 15%, tabungan 15%, dana darurat 10%.'],['Menabung untuk mahasiswa','Sisihkan tabungan di awal, bukan dari sisa. Mulai dari nominal kecil rutin dan manfaatkan diskon pelajar.'],['Kebutuhan vs keinginan','Tanya diri sendiri: apakah ini dibutuhkan untuk bertahan, belajar, atau bekerja? Jika bukan, masuk kategori keinginan.'],['Membangun dana darurat','Targetkan 3–6 kali pengeluaran bulanan. Simpan terpisah dari uang harian dan jangan dipakai untuk keinginan.']];
+function Tips({d,set}){
+ const CHL=[['nospend','No Spend Day','Jalani hari tanpa belanja non-esensial.',7],['w7','7 Days Saving Challenge','Sisihkan uang setiap hari selama 7 hari.',7],['d30','30 Days Money Challenge','Konsisten mencatat dan menabung 30 hari.',30]];
+ const done=k=>{const c=d.ch[k];set(o=>({ch:{...o.ch,[k]:{n:c.n+1,last:TODAY}}}))};
+ return html`<div className="fade"><${Head} t="Financial Tips" sub="Kebiasaan kecil, dampak besar"/>
+ <div className="grid md:grid-cols-2 gap-4 mb-6">${TIPS.map(t=>html`<div key=${t[0]} className=${C}><h3 className="font-semibold mb-1">${t[0]}</h3><p className="text-sm text-[#4a5470] leading-relaxed">${t[1]}</p></div>`)}</div>
+ <h2 className="font-semibold text-lg mb-3">Tantangan hemat</h2><div className="grid md:grid-cols-3 gap-4">${CHL.map(([k,n,ds,t])=>{const c=d.ch[k]||{n:0,last:''};const fin=c.n>=t,td=c.last===TODAY;return html`<div key=${k} className=${C}><b>${n}</b><p className="text-xs text-[#6b7590] mb-3">${ds}</p><${Prog} p=${c.n/t*100} c="#5f7f62"/><div className="text-xs text-[#6b7590] mt-1.5 mb-3">${c.n} / ${t} hari</div><div className="flex gap-2"><button className=${B2} disabled=${fin||td} onClick=${()=>done(k)}>${fin?'Selesai 🎉':td?'Sudah hari ini ✓':'Tandai hari ini'}</button><button className="text-xs text-[#6b7590]" onClick=${()=>set(o=>({ch:{...o.ch,[k]:{n:0,last:''}}}))}>Reset</button></div></div>`})}</div></div>`;
+}
+function Settings({d,set,setAll}){
+ return html`<div className="fade max-w-xl"><${Head} t="Settings" sub="Atur profil dan data aplikasi"/>
+ <div className=${C+' mb-4'}><label className="text-xs text-[#6b7590]">Nama panggilan<input className=${I} value=${d.name} onChange=${e=>set({name:e.target.value})}/></label></div>
+ <div className=${C+' space-y-3'}><h2 className="font-semibold">Data</h2><p className="text-sm text-[#6b7590]">${d.isDemo?'Kamu sedang memakai data demo.':'Data tersimpan otomatis di browser ini.'}</p><div className="flex flex-wrap gap-2"><button className=${B} onClick=${()=>setAll(demo())}>Muat data demo</button><button className=${B2} onClick=${()=>setAll(blank(d.name))}>Hapus semua & mulai dari nol</button></div></div></div>`;
+}
+const NAV=['Dashboard','Income','Expenses','Savings Goals','Settings'];
+function App(){
+ const [d,setD]=useState(load);const [pg,setPg]=useState('Dashboard');const [nav,setNav]=useState(false);
+ useEffect(()=>{try{localStorage.setItem(K,JSON.stringify(d))}catch(e){}},[d]);
+ const set=p=>setD(o=>({...o,...(typeof p==='function'?p(o):p),isDemo:false}));
+ const setAll=x=>setD(x);
+ const go=p=>{setPg(p);setNav(false);window.scrollTo(0,0)};
+ const pgs={Dashboard:html`<${Dashboard} d=${d} go=${go}/>`,History:html`<${TxPage} d=${d} set=${set} type="all"/>`,Income:html`<${TxPage} d=${d} set=${set} type="in"/>`,Expenses:html`<${TxPage} d=${d} set=${set} type="out"/>`,'Savings Goals':html`<${Goals} d=${d} set=${set}/>`,Settings:html`<${Settings} d=${d} set=${set} setAll=${setAll}/>`};
+ return html`<div className="min-h-screen lg:flex">
+ <div className=${'fixed inset-0 z-30 bg-[#1e2a44]/40 lg:hidden '+(nav?'':'hidden')} onClick=${()=>setNav(false)}></div>
+ <aside className=${'fixed z-40 top-0 bottom-0 left-0 w-64 bg-white shadow-lg p-5 flex flex-col transition-transform lg:translate-x-0 lg:sticky lg:h-screen lg:shrink-0 '+(nav?'translate-x-0':'-translate-x-full')}>
+  <div className="flex items-center gap-2 mb-8 text-[#1e2a44]"><span className="w-9 h-9 rounded-xl bg-[#8aa58a] text-white flex items-center justify-center"><${Ic} n="wallet"/></span><div className="leading-tight"><b>Finance Tracker</b><div className="text-xs text-[#6b7590]">Smart money management</div></div></div>
+  <nav className="space-y-1 overflow-auto">${NAV.map(n=>html`<button key=${n} onClick=${()=>go(n)} className=${'w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition '+(pg===n?'bg-[#1e2a44] text-white':'text-[#4a5470] hover:bg-[#f1ece0]')}><${Ic} n=${n} s=${18}/>${n}</button>`)}
+  <button onClick=${()=>go('History')} className=${'w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition '+(pg==='History'?'bg-[#1e2a44] text-white':'text-[#4a5470] hover:bg-[#f1ece0]')}><${Ic} n="Analytics" s=${18}/>Riwayat Transaksi</button></nav>
+ </aside>
+ <main className="flex-1 min-w-0"><div className="lg:hidden flex items-center gap-3 p-4 bg-white shadow-sm sticky top-0 z-20"><button onClick=${()=>setNav(true)} aria-label="Menu"><${Ic} n="menu" s=${22}/></button><b>${pg==='History'?'Riwayat Transaksi':pg}</b></div><div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto" key=${pg}>${pgs[pg]}</div></main></div>`;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+</script>
+</body>
+</html>
